@@ -119,3 +119,6 @@ Pour publier : modifier `VERSION`, committer, puis `git tag vX.Y`.
 - Jauges à têtes : la tête vers laquelle va l'information grossit, celle dont elle s'éloigne rétrécit.
 - Téléphone : l'encadré « Néo dit, entend, pense » sort de la vue du monde et se place juste dessous.
 - Tant que Néo ne marche pas, ses parents le portent là où il faut : à table s'il a faim (ils lui donnent à manger), près de l'eau s'il a soif, à la douche s'il en a besoin, puis le reposent.
+
+## v3.10
+- Retour dans l'appli après l'avoir réduite : l'affichage est recalculé au retour et, si la barre du haut est restée (page moins haute), le plein écran est redemandé au premier toucher.
