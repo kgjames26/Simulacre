@@ -122,3 +122,6 @@ Pour publier : modifier `VERSION`, committer, puis `git tag vX.Y`.
 
 ## v3.10
 - Retour dans l'appli après l'avoir réduite : l'affichage est recalculé au retour et, si la barre du haut est restée (page moins haute), le plein écran est redemandé au premier toucher.
+
+## v3.11
+- Nouvelle page « Son carnet » : chaque première fois de Néo, notée avec l’heure du monde (premier mot compris et dit, première phrase, gestes appris, marche, course, premiers jouets et équipements, personnes reconnues, première idée vérifiée, première limite, premier rêve, étapes de vie). L’observateur ne fait que lire : rien n’est montré ni expliqué à Néo. Les acquis d’une ancienne partie ou d’un départ avancé sont rangés « Avant le carnet ».

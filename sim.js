@@ -1105,6 +1105,7 @@ let historiqueEtapes=[];
 function commencerA(n){
   n=Math.max(0,Math.min(8,Math.floor(+n||0)));
   if(!n)return;
+  carnetAvant=true; // ce qu'il sait déjà au départ est noté « avant le carnet »
   const besoin=[1,1,2,2,3];
   records.forEach((r,i)=>{
     if(n<besoin[i])return;
@@ -1168,6 +1169,39 @@ function competencesNeo(){
   return [...records.flatMap((r,i)=>r.mastered?[MARCHE_NOMS[i]]:[]),...Brain.APPRENABLES.filter(Brain.appris).map(g=>'Savoir '+g),
     ...(Brain.capacite('course')>=SAIT_COURIR?['Courir']:[]),...(Object.values(Brain.state.corps.defis).some(d=>d.reussites)?['Grimper jusqu’en haut']:[])];
 }
+// Carnet de Néo : l'observateur note chaque « première fois », avec l'heure du monde. Il ne fait que lire l'état
+// de Néo (cerveau, langage, corps) : rien n'est écrit pour lui, rien ne lui est montré, il ne sait pas qu'on le note.
+let carnet=[],carnetAvant=false;
+const carnetVu=new Set();
+function noterPremiere(cle,texte,genre,t){
+  if(carnetVu.has(cle))return;
+  carnetVu.add(cle);carnet.push({cle,texte,genre,t:carnetAvant?null:t});
+  if(carnet.length>400)carnet.splice(0,carnet.length-400);
+}
+const PALIERS_MOTS=[10,50,100,250,500];
+function observerPremieres(vocabulary,d,cortex){
+  const t=Math.round(ticks*DT);
+  const v=dialogue.view();
+  if(vocabulary.length)noterPremiere('mot:1','Premier mot compris : « '+vocabulary[0]+' »','langage',t);
+  for(const n of PALIERS_MOTS)if(vocabulary.length>=n)noterPremiere('mots:'+n,n+' mots compris','langage',t);
+  if(v.spoken>0){const l=v.lines.filter(x=>x.speaker==='alex').at(-1);noterPremiere('parle','Premier mot dit'+(l?.text?' : « '+l.text+' »':''),'langage',t);}
+  if(v.phrases?.[0])noterPremiere('phrase','Première phrase : « '+v.phrases[0].text+' »','langage',t);
+  records.forEach((r,i)=>{if(r.mastered)noterPremiere('marche:'+i,MARCHE_NOMS[i],'corps',t);});
+  for(const g of Brain.APPRENABLES)if(Brain.appris(g))noterPremiere('geste:'+g,'Nouveau geste appris : '+g,'corps',t);
+  if(Brain.capacite('course')>=SAIT_COURIR)noterPremiere('courir','Il court pour la première fois','corps',t);
+  if(Object.values(Brain.state.corps.defis).some(x=>x.reussites))noterPremiere('defi','Il grimpe jusqu’en haut','corps',t);
+  for(const k of d.causes){
+    const nom=avecArticle(k.cible);
+    const lieu={jeu:'Premier jeu avec '+nom,equipement:'Premier essai réussi : '+nom,porte:'Il ouvre '+nom+' pour la première fois'}[k.genre];
+    noterPremiere('cible:'+k.cible,lieu||'Il découvre à quoi sert '+nom,lieu?'jeu':'objet',t);
+  }
+  for(const p of d.personnes)noterPremiere('personne:'+p.nom,'Il reconnaît '+p.nom,'social',t);
+  if(cortex?.confirmees>0)noterPremiere('idee','Sa première idée vérifiée','tete',t);
+  if(d.limites>0)noterPremiere('limite','On le retient pour la première fois','limite',t);
+  if(Brain.state.sommeil.nuits.some(n=>n.reves?.length))noterPremiere('reve','Son premier rêve','nuit',t);
+  for(let a=1;a<=age;a++)noterPremiere('etape:'+a,'Il devient '+AGES[a].toLowerCase(),'etape',historiqueEtapes.find(h=>h.age===a)?.at||t);
+  carnetAvant=false;
+}
 function snapshot() {
   if(!activityData||ticks>=nextActivitySnapshot){
     const vocabulary=dialogue.view().vocabulary.map(entry=>entry.word);
@@ -1195,6 +1229,8 @@ function snapshot() {
     brainView.etapes=vueEtapes();
     brainView.mots=vocabulary.length;
     brainView.cortex=Cortex.view(observerLabel);
+    observerPremieres(vocabulary,brainView.decouvertes,brainView.cortex);
+    brainView.carnet=carnet.slice();
     nextActivitySnapshot=ticks+36;
   }
   alex.leadership=Brain.state.caractere.leadership;alex.competences=competencesNeo();alex.caractere={...Brain.state.caractere};
@@ -1205,7 +1241,7 @@ function snapshot() {
     playgroundMotion:contact?.kind==='swing'?{swingAngle:Math.sin(contact.time*2.7)*.42}:null};
 }
 function save() {
-  return {caractere,historiqueEtapes,commerce,acces,atelier,courrier,brain:Brain.save(),motorVersion:MOTOR_VERSION,ticks,trials,pecm,skill,age,score,alex,people,ball,journal,records,knowledge,eventClock,playItems,playTrials,relationships,parkMemory,doorKnowledge,kitchen,objectLearning,nextRefill,curiosity,interactions,nextParentCare,nextParentHug,parentEmbrace,dialogue:dialogue.save()};
+  return {carnet,caractere,historiqueEtapes,commerce,acces,atelier,courrier,brain:Brain.save(),motorVersion:MOTOR_VERSION,ticks,trials,pecm,skill,age,score,alex,people,ball,journal,records,knowledge,eventClock,playItems,playTrials,relationships,parkMemory,doorKnowledge,kitchen,objectLearning,nextRefill,curiosity,interactions,nextParentCare,nextParentHug,parentEmbrace,dialogue:dialogue.save()};
 }
 onmessage=({data})=>{
   if(data.type==='house'){
@@ -1266,6 +1302,9 @@ onmessage=({data})=>{
     if(s.courrier)courrier=s.courrier;
     if(s.commerce)commerce=s.commerce;
     if(Array.isArray(s.historiqueEtapes))historiqueEtapes=s.historiqueEtapes;
+    carnet=Array.isArray(s.carnet)?s.carnet:[];carnetVu.clear();for(const e of carnet)carnetVu.add(e.cle);
+    // ancienne partie sans carnet : ce qui était déjà acquis est noté « avant le carnet » (sans date)
+    if(!Array.isArray(s.carnet))carnetAvant=true;
     if(s.caractere)for(const [id,c] of Object.entries(s.caractere))if(caractere[id])Object.assign(caractere[id],c);
     if(s.acces)acces=s.acces;
     if(s.atelier?.outils&&s.atelier.fleurs){atelier=s.atelier;if(!Array.isArray(atelier.arbres))atelier.arbres=nouveauxArbres();delete atelier.arbre;if(!atelier.outils.some(o=>o.id==='hache'))atelier.outils.unshift({id:'hache',nom:'hache',x:MUR_X,z:-3.1,floor:0,etat:'mur',plein:false});}

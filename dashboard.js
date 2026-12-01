@@ -6,7 +6,7 @@ const pct=v=>Math.round((v||0)*100)+' %';
 export const TIME_SCALE=144;           // 1 jour fictif = 10 minutes de simulation
 export const AGES=['Nourrisson','Bébé','Petit enfant','Enfant','Grand enfant','Jeune ado','Ado','Jeune homme','Homme'];
 const MARCHE=['Se redresser','Ramper','Tenir debout','Premiers pas','Marcher'];
-const PAGES={monde:'Le monde',cerveau:'Son cerveau',croissance:'Sa croissance',decouvertes:'Ses découvertes',sociabilite:'Sa sociabilité',nuits:'Ses nuits'};
+const PAGES={monde:'Le monde',cerveau:'Son cerveau',croissance:'Sa croissance',decouvertes:'Ses découvertes',carnet:'Son carnet',sociabilite:'Sa sociabilité',nuits:'Ses nuits'};
 const ANCIENNES={apprend:'cerveau',grandir:'croissance',paroles:'sociabilite',proches:'sociabilite',entourage:'sociabilite',ensemble:'monde'};
 const GENRES={social:'Relation',play:'Jeu',food:'Repas',sleep:'Sommeil',object:'Objet',care:'Soin',limite:'Limite'};
 const VERBES={pousser:'Pousser',tirer:'Tirer',saisir:'Prendre',frapper:'Frapper',tourner:'Tourner',monter:'Monter sur',grimper:'Grimper sur',sauter:'Sauter sur'};
@@ -221,6 +221,19 @@ function renderDecouvertes(s){
     el('div',{className:'stack'},...(liste.length?liste:[empty('Rien encore : il le découvrira seul.')])))));
 }
 
+// ---------- page : son carnet, les premières fois ----------
+// L'observateur note chaque première fois avec l'heure du monde ; Néo n'en sait rien.
+const GENRES_CARNET={langage:['Langage','good'],corps:['Corps','good'],jeu:['Jeu','warm'],objet:['Objet',''],social:['Personne','warm'],tete:['Idée','good'],limite:['Limite',''],nuit:['Nuit',''],etape:['Grandir','good']};
+function renderCarnet(s){
+  const c=s.brain?.carnet;if(!c)return;
+  const box=ui('carnet');const cle=c.length+'|'+(c.at(-1)?.cle||'');if(box.dataset.key===cle)return;box.dataset.key=cle;
+  setMeta('meta-carnet',fmt(c.length)+(c.length>1?' premières fois':' première fois'),c.length?'good':'');
+  const jours=new Map();
+  for(const e of c.slice().reverse()){const j=e.t==null?'Avant le carnet':stamp(e.t).replace(/, .*/,'');if(!jours.has(j))jours.set(j,[]);jours.get(j).push(e);}
+  const ligne=e=>{const [g,k]=GENRES_CARNET[e.genre]||['Autre',''];return item(e.texte,e.t==null?'déjà acquis quand le carnet a commencé':'vers '+stamp(e.t).replace(/^.*, /,''),badge(g,k));};
+  box.replaceChildren(...(c.length?[...jours].map(([j,l],i)=>panneau('carnet-'+j,{titre:j,sous:l.length+(l.length>1?' premières fois':' première fois'),meta:fmt(l.length),metaKind:'good',ouvert:i<2},el('div',{className:'stack'},...l.map(ligne)))):[empty('Rien encore : le carnet se remplira tout seul, au fil de ses premières fois.')]));
+}
+
 // ---------- page : sa croissance ----------
 function renderCroissance(s){
   const b=s.brain;
@@ -360,6 +373,7 @@ function update(state,force=false){
   if(page==='croissance')renderCroissance(state);
   if(page==='nuits')renderNuits(state);
   if(page==='decouvertes')renderDecouvertes(state);
+  if(page==='carnet')renderCarnet(state);
   if(page==='sociabilite'){
     renderEntourage(state);
     const last=state.dialogue.lines.at(-1)?.id||0;
